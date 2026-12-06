@@ -1,0 +1,20 @@
+# Rahasia / environment
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Data runtime (database, audio, video hasil generate)
+data/
+
+# Editor & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
