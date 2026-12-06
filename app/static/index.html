@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kantor AI</title>
+<style>
+  :root { --g:#15803d; --bd:#e5e7eb; --mut:#6b7280; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,sans-serif; background:#eef6fb; color:#111; }
+  header { padding:14px 20px; display:flex; gap:12px; align-items:center; background:#fff; border-bottom:1px solid var(--bd); }
+  header h1 { font-size:18px; margin:0; flex:1; }
+  .badge { font-size:12px; padding:2px 8px; border-radius:99px; background:#f3f4f6; color:var(--mut); }
+  main { display:grid; grid-template-columns: 1fr 1.3fr 1fr; gap:16px; padding:16px; }
+  @media (max-width:1000px){ main{ grid-template-columns:1fr; } }
+  .card { background:#fff; border:1px solid var(--bd); border-radius:12px; padding:14px; }
+  .card h2 { font-size:15px; margin:0 0 10px; display:flex; gap:8px; align-items:center; }
+  .count { background:#f3f4f6; border-radius:6px; padding:0 6px; font-size:12px; }
+  button { border:1px solid var(--bd); background:#fff; border-radius:8px; padding:6px 10px; cursor:pointer; font-size:13px; }
+  button.pri { background:var(--g); color:#fff; border-color:var(--g); }
+  input, select { border:1px solid var(--bd); border-radius:8px; padding:6px 10px; font-size:13px; background:#fff; }
+  input { width:260px; }
+  .item { border-top:1px solid var(--bd); padding:10px 0; }
+  .item:first-of-type { border-top:none; }
+  .mut { color:var(--mut); font-size:12px; }
+  .agent { display:flex; gap:10px; align-items:center; padding:8px 0; border-top:1px solid var(--bd); }
+  .dot { width:10px; height:10px; border-radius:50%; background:#9ca3af; flex:none; }
+  .working .dot { background:#16a34a; animation:pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity:.3; } }
+  .idea { display:block; width:100%; text-align:left; margin:6px 0; }
+  .idea b { display:block; }
+  .script { white-space:pre-wrap; font-size:13px; background:#f9fafb; padding:8px; border-radius:8px; }
+  .st { font-size:11px; padding:1px 6px; border-radius:6px; background:#f3f4f6; }
+  .st.failed { background:#fee2e2; } .st.done { background:#dcfce7; } .st.needs_approval { background:#fef9c3; }
+  #objopts { display:flex; flex-wrap:wrap; gap:8px; padding:10px 20px; background:#fff; border-bottom:1px solid var(--bd); }
+  #objopts[hidden] { display:none; }
+  #o_selects { display:flex; flex-wrap:wrap; gap:8px; }
+  header { flex-wrap:wrap; }
+  .scene { border:1px solid var(--bd); border-radius:8px; padding:10px; margin:8px 0; }
+  .scene .script { max-height:220px; overflow:auto; font-size:12px; }
+  .wide { grid-column:1/-1; }
+  .results { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:14px; }
+  .result { border:1px solid var(--bd); border-radius:10px; padding:12px; min-width:0; }
+  video { width:100%; max-height:420px; background:#000; border-radius:8px; margin:6px 0; }
+  a.btn { display:inline-block; border:1px solid var(--bd); border-radius:8px; padding:6px 10px; font-size:13px; color:inherit; text-decoration:none; }
+  .acts { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .stats { display:flex; gap:24px; } .stats b { font-size:24px; display:block; }
+  #office { margin:16px 16px 0; }
+  #office[hidden] { display:none; }
+  .o3-stage { position:relative; height:560px; border-radius:14px; overflow:hidden; border:1px solid var(--bd);
+    background:linear-gradient(#bfe2f7, #e8f4fb 70%); }
+  .o3-stage canvas { display:block; width:100%; height:100%; cursor:grab; touch-action:none; }
+  .o3-labels { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+  .o3-label { position:absolute; left:0; top:0; pointer-events:auto; display:flex; gap:6px; align-items:center; white-space:nowrap;
+    background:rgba(255,255,255,.95); border:1px solid var(--bd); border-radius:99px; padding:3px 10px; font-size:12px;
+    box-shadow:0 2px 6px rgba(0,0,0,.12); }
+  .o3-label.on { border-color:var(--g); box-shadow:0 0 0 2px var(--g); }
+  .o3-sub { color:var(--mut); max-width:150px; overflow:hidden; text-overflow:ellipsis; }
+  .o3-dot { width:8px; height:8px; border-radius:50%; flex:none; display:inline-block; }
+  .o3-bang { background:#d97706; color:#fff; border-radius:50%; width:16px; height:16px; line-height:16px; text-align:center;
+    font-weight:700; animation:pulse 1s infinite; }
+  .o3-hud { position:absolute; display:flex; gap:6px; }
+  .o3-hud.tl { left:12px; top:12px; } .o3-hud.bl { left:12px; bottom:12px; }
+  .o3-hud button { background:rgba(255,255,255,.95); }
+  .mode3d .classic { display:none; }
+  .o3-chip { background:rgba(255,255,255,.95); border:1px solid var(--bd); border-radius:8px; padding:6px 10px; font-size:13px; }
+  .o3-panel h3 { font-size:13px; margin:16px 0 4px; display:flex; gap:6px; align-items:center; }
+  .o3-panel video { max-height:300px; }
+  .o3-panel { position:absolute; right:12px; top:12px; bottom:12px; width:420px; overflow:auto; background:#fff;
+    border:1px solid var(--bd); border-radius:12px; padding:14px; font-size:13px; }
+  .o3-panel[hidden] { display:none; }
+  .o3-x { position:absolute; right:8px; top:8px; border:none; font-size:18px; padding:2px 8px; }
+  .o3-who { display:flex; gap:10px; align-items:center; margin-bottom:10px; }
+  .o3-ava { width:36px; height:36px; border-radius:50%; color:#fff; display:grid; place-items:center; font-weight:700; }
+  .o3-st { display:flex; gap:6px; align-items:center; margin-bottom:8px; }
+  .o3-task { border-top:1px solid var(--bd); padding:6px 0; }
+  @media (max-width:700px) { .o3-stage { height:420px; } .o3-panel { left:12px; width:auto; top:auto; max-height:60%; } }
+</style>
+</head>
+<body class="mode3d">
+<header>
+  <h1>🏢 Kantor AI</h1>
+  <label class="mut">LLM <select id="llm" onchange="setLlm(this)"></select></label>
+  <input id="niche" placeholder="Niche (kosong = default)">
+  <select id="duration" aria-label="Durasi video"></select>
+  <select id="format" aria-label="Format" onchange="$('objopts').hidden = this.value !== 'objek'">
+    <option value="objek">Objek berbicara 3D</option><option value="narasi">Narasi + animasi ikon</option></select>
+  <button class="pri" onclick="startPipeline()">+ Mulai pipeline</button>
+  <button id="toggle3d" onclick="toggle3d()">Sembunyikan 3D</button>
+</header>
+<div id="objopts"><input id="o_object" maxlength="80" placeholder="Objek utama (kosong = otomatis)"><span id="o_selects"></span></div>
+<section id="office">
+  <div class="o3-stage">
+    <div class="o3-labels"></div>
+    <div class="o3-hud tl"><button id="o3dec" onclick="openDecision()"></button><span id="o3ready" class="o3-chip"></span></div>
+    <div class="o3-hud bl"><button data-cam="home" title="Tampilan awal">⌂</button><button data-cam="in" title="Perbesar">+</button>
+      <button data-cam="out" title="Perkecil">−</button><button data-cam="spin" title="Putar otomatis">⟳</button>
+      <span class="mut" style="align-self:center;background:rgba(255,255,255,.8);padding:2px 8px;border-radius:6px">Seret untuk memutar · klik karyawan untuk detail</span></div>
+    <aside class="o3-panel" id="o3panel" hidden></aside>
+  </div>
+</section>
+<main>
+  <section class="card classic">
+    <h2>Perlu keputusan kamu <span class="count" id="dcount">0</span></h2>
+    <div id="decisions"></div>
+  </section>
+  <section class="card classic">
+    <h2>Hari ini</h2>
+    <div class="stats"><div><b id="ready">0</b><span class="mut">siap diunggah</span></div></div>
+    <h2 style="margin-top:16px">Riwayat tugas</h2>
+    <div id="tasks"></div>
+  </section>
+  <section class="card classic">
+    <h2>Tim <span class="count" id="acount">0</span></h2>
+    <div id="agents"></div>
+    <h2 style="margin-top:16px">Aktivitas</h2>
+    <div id="events"></div>
+  </section>
+  <section class="card wide" style="order:-1">
+    <h2>Hasil Konten <span class="count" id="rcount">0</span></h2>
+    <div id="results" class="results"></div>
+  </section>
+</main>
+<script type="importmap">{"imports":{"three":"/static/vendor/three.module.min.js","three/addons/":"/static/vendor/addons/"}}</script>
+<script type="module">
+import { update, select, info, TYPE, MODE } from "/static/office3d.js";
+window.office3d = { update, select, info, TYPE, MODE };
+if (window.lastState) update(window.lastState, window.pickAgent);
+</script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let agents = {}, defDur = 30;
+function toggle3d(force) {
+  const hide = force ?? !$("office").hidden;
+  $("office").hidden = hide; document.body.classList.toggle("mode3d", !hide); $("toggle3d").textContent = hide ? "Tampilkan 3D" : "Sembunyikan 3D";
+  try { localStorage.setItem("hide3d", hide ? "1" : ""); } catch {}
+  if (window.lastState) { if (!hide) window.office3d?.update(window.lastState, pickAgent); refresh(); }
+}
+// Detail karyawan (keputusan, tugas, aktivitas) muncul saat NPC di kantor 3D diklik.
+let selAgent = null;
+function pickAgent(k) { selAgent = k; window.office3d?.select(k); renderPanel(); }
+function closeAgent() { selAgent = null; window.office3d?.select(null); renderPanel(); }
+function openDecision() { const d = window.lastState?.decisions[0]; if (d) pickAgent(d.agent_key); }
+const TST = { queued:"antre", running:"berjalan", needs_approval:"menunggu kamu", done:"selesai", failed:"gagal", rejected:"ditolak" };
+function renderPanel() {
+  const s = window.lastState, o = window.office3d, el = $("o3panel");
+  if (!selAgent || !s || !o || $("office").hidden || !agents[selAgent]) { el.hidden = true; return; }
+  const { a, mine, pending, mode, detail } = o.info(s, selAgent), [txt, col] = o.MODE[mode];
+  const ev = s.events.filter(e => e.agent_key === selAgent).slice(0, 8);
+  el.hidden = false;
+  setHTML("o3panel", `<button class="o3-x" aria-label="Tutup" onclick="closeAgent()">×</button>
+    <div class="o3-who"><span class="o3-ava" style="background:${col}">${esc(a.name[0])}</span>
+      <div><b>${esc(a.name)}</b><div class="mut">${esc(a.role)}</div></div></div>
+    <div class="o3-st"><span class="o3-dot" style="background:${col}"></span><b>${txt}</b> <span class="mut">${esc(detail)}</span></div>
+    ${pending.length ? `<h3>Perlu keputusan kamu <span class="count">${pending.length}</span></h3>${pending.map(decisionHTML).join("")}` : ""}
+    <h3>Tugas terakhir</h3>
+    ${mine.slice(0, 6).map(t => `<div class="item"><span class="st ${t.status}">${TST[t.status] || t.status}</span>
+      ${esc(o.TYPE[t.type] || t.type)} <span class="mut">#${t.id}</span>
+      ${t.error ? `<div class="mut" style="color:#b91c1c">${esc(t.error.slice(0, 200))}</div>` : ""}
+      ${["failed","rejected"].includes(t.status) ? `<button onclick="retry(${t.id})">Ulangi</button>` : ""}</div>`).join("") || '<p class="mut">Belum ada tugas.</p>'}
+    <h3>Aktivitas</h3>
+    ${ev.map(e => `<div class="item"><div>${esc(e.message)}</div><div class="mut">${esc(e.created_at.replace("T", " "))}</div></div>`).join("") || '<p class="mut">Belum ada aktivitas.</p>'}`);
+}
+try { if (localStorage.getItem("hide3d")) toggle3d(true); } catch {}
+
+async function api(path, body) {
+  const r = await fetch(path, { method: body ? "POST" : "GET",
+    headers: {"Content-Type":"application/json"}, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) alert((await r.json()).detail || "Gagal");
+  return r.json();
+}
+async function startPipeline() { await api("/api/pipeline", { niche: $("niche").value || null, duration: +$("duration").value,
+    objek: $("format").value === "objek" ? Object.fromEntries(["object","cast","style","story","personality"].map(k => [k, $("o_" + k).value])) : null }); refresh(); }
+let llmBusy = false;
+async function setLlm(sel) {
+  llmBusy = true; sel.blur();
+  try { await api("/api/llm", { id: sel.value }); } finally { llmBusy = false; }
+  refresh();
+}
+let durations = [];
+const durOpts = sel => durations.map(d => `<option value="${d}" ${d === sel ? "selected" : ""}>${d} detik</option>`).join("");
+async function approve(id, choice=null) {
+  const sel = $("dur" + id);
+  await api(`/api/tasks/${id}/approve`, { choice, duration: sel ? +sel.value : null }); refresh();
+}
+async function remake(id) { await api(`/api/tasks/${id}/remake`, { duration: +$("re" + id).value }); refresh(); }
+async function reject(id) { await api(`/api/tasks/${id}/reject`, {}); refresh(); }
+async function retry(id) { await api(`/api/tasks/${id}/retry`, {}); refresh(); }
+
+let results = [];
+async function renderVideo(id) { await api(`/api/tasks/${id}/render`, {}); refresh(); }
+async function copy(btn, id, what) {
+  const r = results.find(x => x.id === id);
+  const label = btn.textContent;
+  try { await navigator.clipboard.writeText(what === "script" ? r.script : [r.caption, r.hashtags.join(" ")].filter(Boolean).join("\n\n")); btn.textContent = "Tersalin ✓"; }
+  catch { btn.textContent = "Gagal menyalin"; }
+  setTimeout(() => btn.textContent = label, 1500);
+}
+// Hanya tulis ulang DOM kalau isinya berubah, supaya audio/video yang diputar tidak terputus.
+const shown = {};
+// Saat ditulis ulang, bagian yang terbuka dan pilihan di dropdown dipertahankan.
+function setHTML(id, html) {
+  if (shown[id] === html) return;
+  const el = $(id);
+  const open = [...el.querySelectorAll("details[data-k][open]")].map(d => d.dataset.k);
+  const vals = [...el.querySelectorAll("select[id]")].map(s => [s.id, s.value]);
+  shown[id] = html; el.innerHTML = html;
+  el.querySelectorAll("details[data-k]").forEach(d => { if (open.includes(d.dataset.k)) d.open = true; });
+  vals.forEach(([k, v]) => { const s = $(k); if (s) s.value = v; });
+}
+let concepts = {};
+async function copyPrompt(btn, id, n, kind) {
+  const label = btn.textContent;
+  try { await navigator.clipboard.writeText(concepts[id].prompts[n][kind]); btn.textContent = "Tersalin ✓"; }
+  catch { btn.textContent = "Gagal menyalin"; }
+  setTimeout(() => btn.textContent = label, 1500);
+}
+const uploading = {};
+async function uploadClip(input, id, n) {
+  const file = input.files[0]; if (!file) return;
+  const k = id + "_" + n; uploading[k] = true; refresh();
+  try {
+    const r = await fetch(`/api/tasks/${id}/clips/${n}`, { method:"PUT", body:file });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) alert(`Scene ${n + 1}: ${j.detail || "gagal diunggah"}`);
+    else if (!j.audio) alert(`Scene ${n + 1}: klip ini tidak punya suara.`);
+  } catch { alert("Unggahan terputus, coba lagi."); }
+  delete uploading[k]; refresh();
+}
+async function rakit(id) { await api(`/api/tasks/${id}/rakit`, {}); refresh(); }
+function scenesHTML(id, o, clips) {
+  concepts[id] = o;
+  return o.scenes.map((s, n) => `<div class="scene"><b>Scene ${n + 1}${s.title ? " · " + esc(s.title) : ""}</b>
+    ${s.lines.map(l => `<div style="font-size:13px"><b>${esc(l.speaker)}:</b> ${esc(l.text)}</div>`).join("")}
+    <div class="acts"><button onclick="copyPrompt(this,${id},${n},'image')">1. Salin prompt gambar</button>
+      <button onclick="copyPrompt(this,${id},${n},'video')">2. Salin prompt video</button>
+      ${uploading[id + "_" + n] ? '<span class="st needs_approval">Mengunggah…</span>' :
+        `<label class="btn" style="border:1px solid var(--bd);border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer">${clips[n] ? "Ganti klip" : "3. Unggah klip"}<input type="file" accept="video/*" hidden onchange="uploadClip(this,${id},${n})"></label>`}
+      ${clips[n] ? '<span class="st done">Klip ada ✓</span>' : ""}</div>
+    ${clips[n] ? `<video controls preload="metadata" style="max-height:200px" src="/clips/${esc(o.clip_key)}_${n}.mp4?v=${clips[n]}"></video>` : ""}
+    <details data-k="p${id}_${n}"><summary class="mut">Lihat prompt</summary><div class="script">${esc(o.prompts[n].image)}\n\n———— VIDEO ————\n\n${esc(o.prompts[n].video)}</div></details></div>`).join("");
+}
+
+const VSTATUS = { queued:"Video: antre", running:"Video: sedang dirender…", needs_approval:"Video: menunggu keputusanmu",
+  done:"Siap diunggah", failed:"Video gagal", rejected:"Video ditolak" };
+function resultHTML(r) {
+  const v = r.video, dummy = /\.wav$/i.test(r.audio_file || "");
+  const ready = v && v.file && v.status === "done";
+  const audio = "/audio/" + esc(r.audio_file), vid = v && `/video/${esc(v.file)}?v=${esc(v.updated_at)}`;
+  return `<div class="result"><b>${esc(r.title)}</b>
+    <div class="mut">#${r.id} · ${r.duration ? r.duration + " detik · " : ""}${esc(r.created_at.replace("T", " "))}</div>
+    <div><span class="st ${v ? v.status : ""}">${v ? VSTATUS[v.status] : "Audio saja"}</span>
+    ${dummy ? '<span class="st failed">audio dummy, jangan diunggah</span>' : ""}</div>
+    ${v && v.error ? `<div class="mut" style="color:#b91c1c">${esc(v.error)}</div>` : ""}
+    ${r.kind === "objek" && !ready ? "" : ready ? `<video controls preload="metadata" src="${vid}"></video>` : `<audio controls preload="none" src="${audio}" style="width:100%;margin:6px 0"></audio>`}
+    <details data-k="n${r.id}"><summary class="mut">Lihat naskah</summary><div class="script">${esc(r.script)}</div></details>
+    ${r.caption ? `<div style="font-size:13px;margin-top:4px">${esc(r.caption)}</div>` : ""}
+    <div class="mut">${esc(r.hashtags.join(" "))}</div>
+    <div class="acts">
+      ${v || dummy || r.kind === "objek" ? "" : `<button class="pri" onclick="renderVideo(${r.id})">Buat video</button>`}
+      ${v && ["failed","rejected","done"].includes(v.status) ? `<button onclick="${r.kind === "objek" ? "rakit" : "renderVideo"}(${r.id})">Render ulang video</button>` : ""}
+      ${ready ? `<a class="btn" href="${vid}" download>Unduh MP4</a>` : ""}
+      ${r.kind === "objek" ? "" : `<a class="btn" href="${audio}" download>Unduh audio</a>`}
+      <button onclick="copy(this,${r.id},'script')">Salin naskah</button>
+      ${r.hashtags.length ? `<button onclick="copy(this,${r.id},'tags')">${r.caption ? "Salin caption + hashtag" : "Salin hashtag"}</button>` : ""}
+    </div>
+    ${r.kind === "objek" ? `<details data-k="r${r.id}"><summary class="mut">Ganti klip</summary>${scenesHTML(r.id, r.output, r.clips)}</details>` : ""}
+    ${r.can_remake && !dummy ? `<div class="acts" style="align-items:center"><span class="mut">Versi baru:</span>
+      <select id="re${r.id}">${durOpts(defDur)}</select><button onclick="remake(${r.id})">Buat naskah, suara, video</button></div>` : ""}</div>`;
+}
+
+function durInfo(o) {
+  if (!o.duration_sec) return "";
+  const off = o.duration && Math.abs(o.duration_sec - o.duration) > 1;
+  return `<span class="st ${off ? "failed" : ""}">${o.duration_sec} detik${off ? ` (target ${o.duration})` : ""}</span>`;
+}
+
+function decisionHTML(t) {
+  const a = agents[t.agent_key] || {};
+  const head = `<div class="mut">${esc(a.name)} · ${esc(a.role)} · #${t.id}</div>`;
+  if (t.type === "riset_topik") {
+    return `<div class="item">${head}<div><b>Pilih topik</b></div>
+      <label class="mut">Durasi <select id="dur${t.id}">${durOpts(t.input.duration || defDur)}</select></label>` +
+      t.output.ideas.map((i, k) => `<button class="idea" onclick="approve(${t.id},${k})">
+        <b>${esc(i.title)}</b><span class="mut">${esc(i.hook)} — ${esc(i.reason)}</span></button>`).join("") +
+      `<button onclick="reject(${t.id})">Tolak semua</button></div>`;
+  }
+  if (t.type === "voiceover") {
+    return `<div class="item">${head}<div><b>Suara narasi</b>: ${esc(t.output.title)} ${durInfo(t.output)}</div>
+      <audio controls src="/audio/${esc(t.output.audio_file)}" style="width:100%;margin:6px 0"></audio>
+      <details><summary class="mut">Lihat naskah</summary><div class="script">${esc(t.output.script)}</div></details>
+      <button class="pri" onclick="approve(${t.id})">Setujui</button> <button onclick="reject(${t.id})">Tolak</button></div>`;
+  }
+  if (t.type === "konsep_objek") {
+    const o = t.output, have = t.clips.filter(Boolean).length, all = have === o.scenes.length;
+    return `<div class="item">${head}<div><b>${esc(o.title)}</b> <span class="st">${o.duration} detik · ${o.scenes.length} scene</span></div>
+      <div style="font-size:13px;margin:4px 0">${esc(o.synopsis)}</div>
+      <details data-k="d${t.id}"><summary class="mut">Karakter, suara, lokasi</summary><div class="script">${o.characters.map(c =>
+        `${esc(c.name)} (${esc(c.personality)})\n${esc(c.look)}\nSuara: ${esc(c.voice)}`).join("\n\n")}\n\nLokasi: ${esc(o.environment)}</div></details>
+      <div class="mut">Tiap scene: buat gambar di Gemini (mulai scene 2, lampirkan gambar scene 1), jadikan video di Google Flow (9:16), lalu unggah klipnya di sini.</div>
+      ${scenesHTML(t.id, o, t.clips)}
+      <button class="pri" ${all ? "" : "disabled style='opacity:.5'"} onclick="approve(${t.id})">Rakit video (${have}/${o.scenes.length} klip)</button>
+      <button onclick="reject(${t.id})">Tolak konsep</button></div>`;
+  }
+  if (t.type === "render_video" || t.type === "rakit_objek") {
+    return `<div class="item">${head}<div><b>Video</b>: ${esc(t.output.title)} ${durInfo(t.output)}</div>
+      <video controls preload="metadata" src="/video/${esc(t.output.video_file)}?v=${esc(t.updated_at)}"></video>
+      <div><button class="pri" onclick="approve(${t.id})">Setujui</button> <button onclick="reject(${t.id})">Tolak</button></div></div>`;
+  }
+  return `<div class="item">${head}<pre class="script">${esc(JSON.stringify(t.output, null, 2))}</pre>
+    <button class="pri" onclick="approve(${t.id})">Setujui</button></div>`;
+}
+
+async function refresh() {
+  const s = await (await fetch("/api/state")).json();
+  agents = Object.fromEntries(s.agents.map(a => [a.key, a]));
+  window.lastState = s;
+  if (!$("office").hidden) try { window.office3d?.update(s, pickAgent); } catch (e) { console.error(e); }
+  if (!durations.length) { durations = s.durations; defDur = s.default_duration;
+    $("o_selects").innerHTML = Object.entries(s.objek_options).map(([k, v]) =>
+      `<select id="o_${k}" aria-label="${k}">${v.map(x => `<option>${esc(x)}</option>`).join("")}</select>`).join("");
+    $("o_cast").selectedIndex = 1; $("duration").innerHTML = durOpts(defDur); }
+  const groups = [...new Set(s.llm_choices.map(c => c.group))];
+  setHTML("llm", groups.map(g => `<optgroup label="${esc(g)}">` + s.llm_choices.filter(c => c.group === g).map(c =>
+    `<option value="${esc(c.id)}" ${c.ready ? "" : "disabled"}>${esc(c.label)}${c.ready ? "" : " (belum ada API key)"}</option>`).join("") + "</optgroup>").join(""));
+  if (!llmBusy && document.activeElement !== $("llm")) $("llm").value = s.llm;
+  $("ready").textContent = s.today.siap_diunggah;
+  $("dcount").textContent = s.decisions.length;
+  // keputusan hanya dirender di satu tempat supaya id tombol/pilihan tidak ganda
+  const in3d = document.body.classList.contains("mode3d");
+  setHTML("decisions", in3d ? "" : s.decisions.map(decisionHTML).join("") || '<p class="mut">Tidak ada yang perlu diputuskan.</p>');
+  $("o3dec").innerHTML = s.decisions.length ? `<b>${s.decisions.length}</b> keputusan menunggu · <u>buka</u>` : "Tidak ada keputusan menunggu";
+  $("o3ready").textContent = `${s.today.siap_diunggah} video siap diunggah hari ini`;
+  renderPanel();
+  results = s.results;
+  $("rcount").textContent = results.length;
+  setHTML("results", results.map(resultHTML).join("") || '<p class="mut">Belum ada konten.</p>');
+  $("acount").textContent = s.agents.length;
+  setHTML("agents", s.agents.map(a => `<div class="agent ${a.status}"><span class="dot"></span>
+    <div><b>${esc(a.name)}</b> <span class="mut">${esc(a.role)}</span><div class="mut">${a.status === "working" ? "Bekerja…" : "Siaga"}</div></div></div>`).join(""));
+  setHTML("tasks", s.tasks.map(t => `<div class="item"><span class="st ${t.status}">${t.status}</span>
+    <b>${esc(t.type)}</b> <span class="mut">#${t.id} · ${esc(agents[t.agent_key]?.name)}</span>
+    ${t.error ? `<div class="mut" style="color:#b91c1c">${esc(t.error)}</div>` : ""}
+    ${["failed","rejected"].includes(t.status) ? `<button onclick="retry(${t.id})">Ulangi</button>` : ""}</div>`).join("")
+    || '<p class="mut">Belum ada tugas.</p>');
+  setHTML("events", s.events.map(e => `<div class="item"><div>${esc(e.message)}</div>
+    <div class="mut">${esc(e.created_at.replace("T", " "))}</div></div>`).join(""));
+}
+refresh(); setInterval(refresh, 2000);
+</script>
+</body>
+</html>
