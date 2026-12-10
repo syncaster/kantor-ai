@@ -27,12 +27,34 @@ ubah `.env`:
 | Claude | `LLM_PROVIDER=anthropic`, `ANTHROPIC_API_KEY=...` |
 | Gemini | `LLM_PROVIDER=gemini`, `GEMINI_API_KEY=...` |
 | OpenAI | `LLM_PROVIDER=openai`, `OPENAI_API_KEY=...` |
+| Klip lewat API (opsional) | `AUTO_CLIP_API=true` + `GEMINI_API_KEY` dengan billing aktif |
+| Folder unduhan | `DOWNLOADS_DIR` (kosong = Downloads bawaan) |
 | Suara | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` (kosong = audio hening dummy) |
 
 Model juga bisa diganti lewat dropdown **LLM** di dashboard; pilihan itu disimpan dan mengalahkan `.env`.
 
 Jadwal otomatis: `DAILY_RUN_HOUR=7` → pipeline dimulai sekali sehari setelah jam 07.00
 dengan niche `DEFAULT_NICHE`. Kosongkan untuk mematikan.
+
+## Rilis untuk pengguna (KantorAI.exe)
+
+Pengguna cukup mengunduh ZIP dari halaman Releases, mengekstraknya, mengisi `.env`, lalu klik dua kali
+`KantorAI.exe` (lihat `packaging/BACA-SAYA.txt`, ikut di dalam ZIP). Python dan ffmpeg sudah dibungkus.
+
+Terbitkan versi baru (GitHub Actions membangun dan mengunggah ZIP otomatis, lihat `.github/workflows/release.yml`):
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Uji build di komputer sendiri dulu (hasil: `dist/KantorAI-<versi>-windows.zip`). Python conda tidak bisa dipakai
+untuk build; pakai Python resmi, misalnya lewat uv:
+
+```powershell
+uv python install 3.13
+.\build.ps1 -Version test -Python (uv python find 3.13 --managed-python)
+```
 
 ## Struktur
 
@@ -44,6 +66,8 @@ app/
   tools.py    - text-to-speech ElevenLabs
   video.py    - waktu subtitle, tempo audio, render MP4 9:16 (butuh ffmpeg, atau isi FFMPEG_DIR)
   objek.py    - format objek berbicara: konsep, prompt Gemini/Flow, rakit klip unggahan
+  media.py    - opsional: gambar + klip lewat Gemini API berbayar (AUTO_CLIP_API=true)
+  unduhan.py  - ambil gambar Gemini & klip Flow otomatis dari folder Downloads
   anim.py     - animasi adegan sesuai topik (Pillow + font emoji Windows)
   agents.py   - definisi karyawan, handler tugas, PIPELINE (urutan + approval)
   worker.py   - loop: ambil task queued → jalankan → lanjut ke agent berikutnya

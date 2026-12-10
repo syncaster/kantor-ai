@@ -1,0 +1,25 @@
+KANTOR AI - Cara Pakai (Windows)
+================================
+
+1. Ekstrak seluruh isi ZIP ke folder biasa, misalnya Documents\KantorAI.
+   Jangan ke C:\Program Files (aplikasi perlu menyimpan data di foldernya sendiri).
+
+2. Buka file ".env" dengan Notepad lalu isi API key:
+     LLM_PROVIDER=gemini          (atau anthropic / openai)
+     GEMINI_API_KEY=isi_key_kamu  (gratis di https://aistudio.google.com/apikey)
+     ELEVENLABS_API_KEY=...       (opsional, untuk suara narasi)
+     ELEVENLABS_VOICE_ID=...
+   Kalau file ".env" belum ada, jalankan KantorAI.exe sekali; file itu dibuat otomatis
+   dari ".env.example". Simpan, lalu jalankan ulang.
+
+3. Klik dua kali KantorAI.exe. Jendela hitam akan terbuka dan dashboard muncul di browser.
+   Biarkan jendela hitam itu terbuka selama dipakai; tutup untuk mematikan.
+
+Catatan
+- Windows mungkin menampilkan "Windows protected your PC" karena aplikasi ini belum
+  ditandatangani. Klik "More info" lalu "Run anyway".
+- Semua hasil (database, audio, video) tersimpan di folder "data" di samping KantorAI.exe.
+  Untuk update ke versi baru, salin folder "data" dan file ".env" ke folder versi baru.
+- Jangan bagikan file ".env" ke siapa pun: isinya API key milikmu.
+- Logo di pojok video: ganti file assets\logo.png, atau hapus untuk mematikan.
+- ffmpeg (folder "ffmpeg") disertakan di bawah lisensi GPL; lihat ffmpeg\LICENSE.txt.

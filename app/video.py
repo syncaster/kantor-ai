@@ -16,8 +16,9 @@ from . import anim, config
 def _bin(name: str) -> str:
     folder = config.FFMPEG_DIR
     found = shutil.which(name, path=folder) if folder else shutil.which(name)
-    if not found and os.path.isfile(rf"C:\ffmpeg\bin\{name}.exe"):
-        found = rf"C:\ffmpeg\bin\{name}.exe"
+    for p in (config.BASE_DIR / "ffmpeg" / f"{name}.exe", Path(rf"C:\ffmpeg\bin\{name}.exe")):
+        if not found and p.is_file():  # ffmpeg/ bawaan paket rilis, lalu lokasi pasang umum
+            found = str(p)
     if not found:
         raise RuntimeError(f"{name} tidak ditemukan. Pasang ffmpeg atau isi FFMPEG_DIR di .env")
     return found

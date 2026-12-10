@@ -1,9 +1,14 @@
 import os
+import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+# Versi .exe (PyInstaller): .env, data/, assets/ dan ffmpeg/ ada di samping KantorAI.exe,
+# sedangkan file dashboard ikut dibungkus di dalam paket (RES_DIR).
+FROZEN = getattr(sys, "frozen", False)
+BASE_DIR = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent.parent
+RES_DIR = Path(getattr(sys, "_MEIPASS", BASE_DIR))
 load_dotenv(BASE_DIR / ".env")
 # Perbaikan conda di Windows: SSL_CERT_FILE kadang menunjuk ke file yang tidak ada.
 # Kalau begitu, arahkan ke lokasi yang benar atau hapus agar httpx pakai sertifikat bawaannya.
@@ -37,6 +42,13 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+# Agus membuat gambar & klip scene otomatis (format objek berbicara) dengan GEMINI_API_KEY yang sama.
+GEMINI_IMAGE_MODEL = os.getenv("GEMINI_IMAGE_MODEL", "gemini-nano-banana-2.1")
+GEMINI_VIDEO_MODEL = os.getenv("GEMINI_VIDEO_MODEL", "gemini-omni-1.2-flash")
+# Tombol "Buat otomatis (API)" hanya muncul kalau ini true (butuh billing aktif di Google AI Studio).
+AUTO_CLIP_API = os.getenv("AUTO_CLIP_API", "false").strip().lower() in ("1", "true", "ya", "yes")
+# Folder unduhan browser; gambar/klip dari Gemini & Flow diambil otomatis dari sini.
+DOWNLOADS_DIR = Path(os.getenv("DOWNLOADS_DIR", "").strip() or Path.home() / "Downloads")
 
 ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY", "")
 ELEVENLABS_VOICE_ID = os.getenv("ELEVENLABS_VOICE_ID", "")

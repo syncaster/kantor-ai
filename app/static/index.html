@@ -130,7 +130,7 @@ if (window.lastState) update(window.lastState, window.pickAgent);
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-let agents = {}, defDur = 30;
+let agents = {}, defDur = 30, mediaReady = false;
 function toggle3d(force) {
   const hide = force ?? !$("office").hidden;
   $("office").hidden = hide; document.body.classList.toggle("mode3d", !hide); $("toggle3d").textContent = hide ? "Tampilkan 3D" : "Sembunyikan 3D";
@@ -229,17 +229,53 @@ async function uploadClip(input, id, n) {
   delete uploading[k]; refresh();
 }
 async function rakit(id) { await api(`/api/tasks/${id}/rakit`, {}); refresh(); }
-function scenesHTML(id, o, clips) {
+async function autoClips(id, scene=null) {
+  const what = scene === null ? "semua scene yang belum punya klip" : `scene ${scene + 1}`;
+  if (!confirm(`Agus akan membuat gambar + video untuk ${what} lewat Gemini API (berbayar). Lanjut?`)) return;
+  await api(`/api/tasks/${id}/auto`, { scene }); refresh();
+}
+const LINKS = { image: ["https://gemini.google.com/app", "kantor_gemini"], video: ["https://flow.google.com/", "kantor_flow"] };
+// Salin prompt, buka Gemini/Flow di tab yang sama setiap kali, lalu tunggu file unduhannya di folder Downloads.
+async function openTool(btn, id, n, kind) {
+  try { await navigator.clipboard.writeText(concepts[id].prompts[n][kind]); } catch { alert("Gagal menyalin prompt"); return; }
+  window.open(...LINKS[kind]);
+  await api(`/api/tasks/${id}/watch`, { scene: n, kind }); refresh();
+}
+async function stopWatch() { await api("/api/watch/stop", {}); refresh(); }
+let dl = {};
+function scenesHTML(id, o, clips, auto = [], images = []) {
   concepts[id] = o;
-  return o.scenes.map((s, n) => `<div class="scene"><b>Scene ${n + 1}${s.title ? " · " + esc(s.title) : ""}</b>
+  const working = auto.some(a => a && a.step);
+  const w = dl.watch, last = dl.last;
+  const img = n => `/clips/${esc(o.clip_key)}_${n}.png?v=${images[n]}`;
+  return o.scenes.map((s, n) => {
+    const watching = w && w.task_id === id && w.scene === n;
+    const res = last && last.task_id === id && last.scene === n ? last : null;
+    const what = k => k === "image" ? "gambar" : "klip";
+    return `<div class="scene"><b>Scene ${n + 1}${s.title ? " · " + esc(s.title) : ""}</b>
     ${s.lines.map(l => `<div style="font-size:13px"><b>${esc(l.speaker)}:</b> ${esc(l.text)}</div>`).join("")}
-    <div class="acts"><button onclick="copyPrompt(this,${id},${n},'image')">1. Salin prompt gambar</button>
-      <button onclick="copyPrompt(this,${id},${n},'video')">2. Salin prompt video</button>
-      ${uploading[id + "_" + n] ? '<span class="st needs_approval">Mengunggah…</span>' :
-        `<label class="btn" style="border:1px solid var(--bd);border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer">${clips[n] ? "Ganti klip" : "3. Unggah klip"}<input type="file" accept="video/*" hidden onchange="uploadClip(this,${id},${n})"></label>`}
+    ${auto[n]?.step ? `<div><span class="st running">Agus: ${esc(auto[n].step)}</span></div>` : ""}
+    ${auto[n]?.error ? `<div class="mut" style="color:#b91c1c">Otomatis gagal: ${esc(auto[n].error)}</div>` : ""}
+    ${watching ? `<div class="acts" style="align-items:center"><span class="st running">Menunggu unduhan ${what(w.kind)} di ${esc(dl.folder)}…</span>
+      <button onclick="stopWatch()">Batal</button></div>` : ""}
+    ${res && res.ok ? `<div class="mut" style="color:#15803d">${what(res.kind)} diambil dari ${esc(res.file)} ✓</div>` : ""}
+    ${res && res.error ? `<div class="mut" style="color:#b91c1c">${esc(res.error)}</div>` : ""}
+    ${n > 0 && images[0] && !images[n] ? `<div class="mut">Lampirkan gambar scene 1 di Gemini: <a href="${img(0)}" download="scene1.png">unduh</a> atau seret gambarnya:</div>
+      <img src="${img(0)}" draggable="true" style="max-height:90px;border-radius:6px">` : ""}
+    <div class="acts">${mediaReady && !working ? `<button onclick="autoClips(${id},${n})">${clips[n] ? "Buat ulang (API)" : "Buat otomatis (API)"}</button>` : ""}
+      ${working ? "" : `<button class="${images[n] ? "" : "pri"}" onclick="openTool(this,${id},${n},'image')">1. Gemini: salin prompt + buka</button>
+      <button class="${images[n] && !clips[n] ? "pri" : ""}" onclick="openTool(this,${id},${n},'video')">2. Flow: salin prompt + buka</button>`}
+      ${working ? "" : uploading[id + "_" + n] ? '<span class="st needs_approval">Mengunggah…</span>' :
+        `<label class="btn" style="border:1px solid var(--bd);border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer">${clips[n] ? "Ganti klip manual" : "Unggah klip manual"}<input type="file" accept="video/*" hidden onchange="uploadClip(this,${id},${n})"></label>`}
       ${clips[n] ? '<span class="st done">Klip ada ✓</span>' : ""}</div>
-    ${clips[n] ? `<video controls preload="metadata" style="max-height:200px" src="/clips/${esc(o.clip_key)}_${n}.mp4?v=${clips[n]}"></video>` : ""}
-    <details data-k="p${id}_${n}"><summary class="mut">Lihat prompt</summary><div class="script">${esc(o.prompts[n].image)}\n\n———— VIDEO ————\n\n${esc(o.prompts[n].video)}</div></details></div>`).join("");
+    <div class="acts">
+      ${images[n] ? `<a href="${img(n)}" download="scene${n + 1}.png" title="Untuk diunggah ke Flow"><img src="${img(n)}" style="max-height:200px;border-radius:8px"></a>` : ""}
+      ${clips[n] ? `<video controls preload="metadata" style="max-height:200px" src="/clips/${esc(o.clip_key)}_${n}.mp4?v=${clips[n]}"></video>` : ""}</div>
+    <details data-k="p${id}_${n}"><summary class="mut">Lihat prompt</summary>
+      <div class="acts"><button onclick="copyPrompt(this,${id},${n},'image')">Salin prompt gambar</button>
+      <button onclick="copyPrompt(this,${id},${n},'video')">Salin prompt video</button></div>
+      <div class="script">${esc(o.prompts[n].image)}\n\n———— VIDEO ————\n\n${esc(o.prompts[n].video)}</div></details></div>`;
+  }).join("");
 }
 
 const VSTATUS = { queued:"Video: antre", running:"Video: sedang dirender…", needs_approval:"Video: menunggu keputusanmu",
@@ -265,7 +301,7 @@ function resultHTML(r) {
       <button onclick="copy(this,${r.id},'script')">Salin naskah</button>
       ${r.hashtags.length ? `<button onclick="copy(this,${r.id},'tags')">${r.caption ? "Salin caption + hashtag" : "Salin hashtag"}</button>` : ""}
     </div>
-    ${r.kind === "objek" ? `<details data-k="r${r.id}"><summary class="mut">Ganti klip</summary>${scenesHTML(r.id, r.output, r.clips)}</details>` : ""}
+    ${r.kind === "objek" ? `<details data-k="r${r.id}"><summary class="mut">Ganti klip</summary>${scenesHTML(r.id, r.output, r.clips, r.auto, r.images)}</details>` : ""}
     ${r.can_remake && !dummy ? `<div class="acts" style="align-items:center"><span class="mut">Versi baru:</span>
       <select id="re${r.id}">${durOpts(defDur)}</select><button onclick="remake(${r.id})">Buat naskah, suara, video</button></div>` : ""}</div>`;
 }
@@ -293,14 +329,17 @@ function decisionHTML(t) {
       <button class="pri" onclick="approve(${t.id})">Setujui</button> <button onclick="reject(${t.id})">Tolak</button></div>`;
   }
   if (t.type === "konsep_objek") {
-    const o = t.output, have = t.clips.filter(Boolean).length, all = have === o.scenes.length;
+    const o = t.output, have = t.clips.filter(Boolean).length, all = have === o.scenes.length,
+      working = t.auto.some(a => a && a.step);
     return `<div class="item">${head}<div><b>${esc(o.title)}</b> <span class="st">${o.duration} detik · ${o.scenes.length} scene</span></div>
       <div style="font-size:13px;margin:4px 0">${esc(o.synopsis)}</div>
       <details data-k="d${t.id}"><summary class="mut">Karakter, suara, lokasi</summary><div class="script">${o.characters.map(c =>
         `${esc(c.name)} (${esc(c.personality)})\n${esc(c.look)}\nSuara: ${esc(c.voice)}`).join("\n\n")}\n\nLokasi: ${esc(o.environment)}</div></details>
-      <div class="mut">Tiap scene: buat gambar di Gemini (mulai scene 2, lampirkan gambar scene 1), jadikan video di Google Flow (9:16), lalu unggah klipnya di sini.</div>
-      ${scenesHTML(t.id, o, t.clips)}
-      <button class="pri" ${all ? "" : "disabled style='opacity:.5'"} onclick="approve(${t.id})">Rakit video (${have}/${o.scenes.length} klip)</button>
+      ${mediaReady ? `<div class="acts">${working ? `<span class="st running">Agus sedang membuat klip…</span>` : all ? "" :
+        `<button onclick="autoClips(${t.id})">Buat semua klip otomatis (API, berbayar)</button>`}</div>` : ""}
+      <div class="mut">Tiap scene: (1) prompt gambar tersalin dan Gemini terbuka; tempel (Ctrl+V), mulai scene 2 lampirkan gambar scene 1, lalu unduh gambarnya. (2) Prompt video tersalin dan Flow terbuka; unggah gambar scene itu, tempel prompt, Omni 1.2 Flash 9:16, Length 6 detik, lalu unduh videonya. File unduhan otomatis masuk ke scene ini.</div>
+      ${scenesHTML(t.id, o, t.clips, t.auto, t.images)}
+      <button class="pri" ${all && !working ? "" : "disabled style='opacity:.5'"} onclick="approve(${t.id})">Rakit video (${have}/${o.scenes.length} klip)</button>
       <button onclick="reject(${t.id})">Tolak konsep</button></div>`;
   }
   if (t.type === "render_video" || t.type === "rakit_objek") {
@@ -315,7 +354,7 @@ function decisionHTML(t) {
 async function refresh() {
   const s = await (await fetch("/api/state")).json();
   agents = Object.fromEntries(s.agents.map(a => [a.key, a]));
-  window.lastState = s;
+  window.lastState = s; mediaReady = s.media_ready; dl = s.unduhan;
   if (!$("office").hidden) try { window.office3d?.update(s, pickAgent); } catch (e) { console.error(e); }
   if (!durations.length) { durations = s.durations; defDur = s.default_duration;
     $("o_selects").innerHTML = Object.entries(s.objek_options).map(([k, v]) =>

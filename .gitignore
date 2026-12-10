@@ -18,3 +18,9 @@ data/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Build rilis (build.ps1)
+build/
+dist/
+.venv-build/
+*.spec

@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
 
-from . import config, db, llm, objek
+from . import config, db, llm, media, objek, unduhan
 from .agents import seed_agents, start_pipeline
 from .worker import advance, start_worker
 
@@ -32,7 +32,7 @@ app.mount("/audio", StaticFiles(directory=config.AUDIO_DIR), name="audio")
 app.mount("/video", StaticFiles(directory=config.VIDEO_DIR), name="video")
 app.mount("/clips", StaticFiles(directory=config.CLIP_DIR), name="clips")
 Duration = Literal[25, 30, 45]  # samakan dengan config.DURATIONS
-STATIC = config.BASE_DIR / "app" / "static"
+STATIC = config.RES_DIR / "app" / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
@@ -49,11 +49,17 @@ def state():
     for x in decisions + results:
         if x.get("type") == "konsep_objek" or x.get("kind") == "objek":
             x["clips"] = objek.clips(x["output"])
+            x["auto"] = media.status(x["id"], len(x["output"]["scenes"]))
+            key = x["output"].get("clip_key")
+            x["images"] = [int(p.stat().st_mtime) if key and (p := media.image_path(key, n)).is_file() else None
+                           for n in range(len(x["output"]["scenes"]))]
     return {
         "objek_options": objek.OPTIONS,
         "durations": config.DURATIONS,
         "default_duration": config.DEFAULT_DURATION,
         "llm": llm.current(),
+        "media_ready": media.ready(),
+        "unduhan": unduhan.status(),
         "llm_choices": llm.choices(),
         "agents": db.list_agents(),
         "decisions": decisions,
@@ -109,6 +115,8 @@ def approve(task_id: int, body: DecisionBody):
     t = db.get_task(task_id)
     if not t or t["status"] != "needs_approval":
         raise HTTPException(400, "Task tidak sedang menunggu persetujuan")
+    if t["type"] == "konsep_objek" and media.busy(task_id):
+        raise HTTPException(400, "Agus masih membuat klip, tunggu sampai selesai")
     if t["type"] == "konsep_objek" and not all(objek.clips(t["output"])):
         raise HTTPException(400, "Unggah klip untuk semua scene dulu")
     if t["type"] == "riset_topik" and body.duration:
@@ -154,6 +162,8 @@ async def upload_clip(task_id: int, n: int, request: Request):
     if any(r["id"] == task_id and r["video"] and r["video"]["status"] in ("queued", "running")
            for r in db.list_objek(limit=1000)):
         raise HTTPException(400, "Video sedang dirakit, tunggu sampai selesai")
+    if media.busy(task_id):
+        raise HTTPException(400, "Agus sedang membuat klip otomatis, tunggu sampai selesai")
     tmp, size = config.CLIP_DIR / f"{uuid.uuid4().hex}.part", 0
     try:
         with open(tmp, "wb") as f:
@@ -177,12 +187,71 @@ async def upload_clip(task_id: int, n: int, request: Request):
     return {"duration": round(dur, 1), "audio": has_audio}
 
 
+class WatchBody(BaseModel):
+    scene: int
+    kind: Literal["image", "video"]
+
+
+@app.post("/api/tasks/{task_id}/watch")
+def watch(task_id: int, body: WatchBody):
+    """Tunggu unduhan gambar (Gemini) atau klip (Flow) berikutnya di folder Downloads untuk scene ini."""
+    t = db.get_task(task_id)
+    if not t or t["type"] != "konsep_objek" or t["status"] not in ("needs_approval", "done"):
+        raise HTTPException(400, "Konsep ini tidak menerima klip")
+    if not 0 <= body.scene < len(t["output"]["scenes"]):
+        raise HTTPException(400, "Nomor scene tidak ada")
+    if not config.DOWNLOADS_DIR.is_dir():
+        raise HTTPException(400, f"Folder unduhan tidak ditemukan: {config.DOWNLOADS_DIR}. Isi DOWNLOADS_DIR di .env")
+    if media.busy(task_id):
+        raise HTTPException(400, "Agus sedang membuat klip otomatis, tunggu sampai selesai")
+    unduhan.start(task_id, body.scene, body.kind)
+    return {"ok": True}
+
+
+@app.post("/api/watch/stop")
+def watch_stop():
+    unduhan.stop()
+    return {"ok": True}
+
+
+class AutoBody(BaseModel):
+    scene: int | None = None  # None = semua scene yang belum punya klip
+
+
+@app.post("/api/tasks/{task_id}/auto")
+def auto_clips(task_id: int, body: AutoBody):
+    """Agus membuat gambar (Nano Banana) lalu klip (Gemini Omni) lewat Gemini API."""
+    t = db.get_task(task_id)
+    if not t or t["type"] != "konsep_objek" or t["status"] not in ("needs_approval", "done"):
+        raise HTTPException(400, "Konsep ini tidak menerima klip")
+    if not media.ready():
+        raise HTTPException(400, "Isi GEMINI_API_KEY di .env dulu")
+    if media.busy(task_id):
+        raise HTTPException(400, "Agus masih membuat klip untuk konsep ini")
+    if any(r["id"] == task_id and r["video"] and r["video"]["status"] in ("queued", "running")
+           for r in db.list_objek(limit=1000)):
+        raise HTTPException(400, "Video sedang dirakit, tunggu sampai selesai")
+    n_scenes = len(t["output"]["scenes"])
+    if body.scene is not None:
+        if not 0 <= body.scene < n_scenes:
+            raise HTTPException(400, "Nomor scene tidak ada")
+        scenes = [body.scene]
+    else:
+        scenes = [n for n, c in enumerate(objek.clips(t["output"])) if not c]
+        if not scenes:
+            raise HTTPException(400, "Semua scene sudah punya klip")
+    media.start(task_id, scenes)
+    return {"scenes": scenes}
+
+
 @app.post("/api/tasks/{task_id}/rakit")
 def rakit(task_id: int):
     """Rakit ulang video objek, mis. setelah mengganti klip."""
     t = db.get_task(task_id)
     if not t or t["type"] != "konsep_objek" or t["status"] != "done":
         raise HTTPException(400, "Konsep ini belum siap dirakit")
+    if media.busy(task_id):
+        raise HTTPException(400, "Agus masih membuat klip, tunggu sampai selesai")
     if any(r["id"] == task_id and r["video"] and r["video"]["status"] in ("queued", "running", "needs_approval")
            for r in db.list_objek(limit=1000)):
         raise HTTPException(400, "Video sedang dirakit atau menunggu keputusanmu")
